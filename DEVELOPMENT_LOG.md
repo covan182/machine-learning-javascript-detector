@@ -186,3 +186,73 @@ Proposed minimal-pair categories: (1) sanitiser on wrong vs right variable; (2) 
 - Passes where the versions differ in which words appear: F (innerHTML vs textContent, a keyword it learned) and C/I, where the safe version contains extra words (String/replace/charCodeAt; includes/if/home). D, where both versions contain the same escaping code, falls to 0.50, so C's pass reflects extra words, not logic. A 0.75 is borderline with n=20.
 **Conclusion:** TF-IDF passes when the versions differ in vocabulary and fails or guesses when they differ in order/flow. This is the benchmark CodeBERT must beat.
 **Repo:** GitHub repo created and first commit made 2026-11-28 (.gitignore excludes .venv, data/raw, data/processed).
+
+## 2026-11-28: Approach B begins: CodeBERT tokens and a length artifact (notebooks/04_codebert_tokens.ipynb)
+**Setup:** torch 2.15.0+cpu, transformers 5.24.1 installed locally (training planned on Colab GPU).
+**Concept:** CodeBERT was pretrained on ~6M functions (6 languages incl. JS) with a fill-in-the-blank objective; we fine-tune it, adding a classification head and briefly training on our data. It reads tokens in order with attention, unlike bag-of-words TF-IDF.
+**Tokenizer:** BPE, ~50k pieces. `escapeHtml` becomes `escape` + `H` + `tml`; `innerHTML` becomes `inner` + `HTML`. Each input gets start/end tokens.
+**Token lengths (train):**
+| Setting | Median | 90th pct | Over 512 |
+|---|---:|---:|---:|
+| paired | 798 | 7,267 | 60.6% (vulnerable 60.2%) |
+| realistic | 225 | 2,172 | 29.3% (vulnerable 70.0%) |
+**Length artifact:** in the realistic setting, vulnerable functions are much longer than safe ones. A length-only "model" (score = token count) gets PR-AUC 0.247 val / 0.366 test, vs TF-IDF 0.271 / 0.376. So most of TF-IDF's realistic-setting signal is explained by function length.
+**Decisions:** every realistic result is reported next to the length baseline as well as the random baseline. The paired setting and the probe set are length-controlled (a function and its fix, or probe twins, have nearly equal length) and are the primary evidence.
+**Open decision:** how to handle >512 tokens: (A) truncate; (B) sliding windows with max-pooling over window scores, with training windows labelled vulnerable only if they contain lines changed by the fix (diff-guided; the diff is used only for training labels, never at test time). Recommended: B as the main model, A as a comparison.
+
+## 2026-11-28: Long-function strategy decided; windows built (src/make_windows.py -> data/windows/)
+**Decision:** sliding windows as the main CodeBERT approach, plus a truncation baseline (first 512 tokens) for comparison.
+**Method:** windows of 510 content tokens (+2 special = 512), stride 256 (50% overlap). Test time: score every window, function score = max over windows (no diff used, no leakage). Training: safe functions contribute all windows (label 0); vulnerable functions that fit in one window are label 1; for long vulnerable functions only windows overlapping lines changed by the fix (difflib on the vulnerable vs fixed version, mapped to tokens via offset mapping) are label 1, and their other windows are excluded; long vulnerable functions without a fixed twin are skipped.
+| Setting | Split | Functions | Windows | Positive windows |
+|---|---|---:|---:|---:|
+| paired | train | 492 | 4,419 | 580 (13%) |
+| paired | val | 76 | 756 | (all windows of vuln funcs) |
+| paired | test | 56 | 450 | |
+| realistic | train | 5,549 | 27,301 | 612 (2.2%) |
+| realistic | val | 433 | 1,765 | |
+| realistic | test | 293 | 2,475 | |
+**Checks:** every vulnerable training function has at least one positive window.
+**Limitation:** 156 of 434 vulnerable realistic-train functions (36%) are long and have no fixed twin, so they were skipped. Realistic training windows are 2.2% positive, so the loss will be weighted.
+**Next:** Colab (T4 GPU) for fine-tuning; data uploaded to Google Drive.
+
+## 2026-11-28: CodeBERT fine-tuning, paired setting (Colab, notebooks/05_codebert_train.ipynb)
+**Environment:** Google Colab, Tesla T4; torch 2.14.1+cu130, transformers 5.22.1. Data read from Google Drive.
+**Training setup (plain PyTorch):** microsoft/codebert-base + new 2-class head; AdamW lr 2e-5, weight decay 0.01; linear warmup (10% of steps) then linear decay; batch 16; 3 epochs; fp16 autocast + GradScaler; gradient clipping 1.0; cross-entropy weighted [1, n_neg/n_pos]; shuffled with a seeded generator (seed 42). Function score = max softmax P(vulnerable) over its windows. Best epoch chosen by val PR-AUC.
+**Sanity check:** the load report showed the classifier head as newly initialised (expected) and the pooler as unused; an untrained head gives near-identical logits for every input.
+**Result (seed 42):**
+| Epoch | Train loss | Val PR-AUC |
+|---:|---:|---:|
+| 1 | 0.661 | 0.536 |
+| 2 | 0.553 | 0.558 |
+| 3 | 0.492 | 0.547 |
+Best val PR-AUC 0.558 (baseline 0.5; TF-IDF 0.539). Train loss falls while val stays flat: it fits the training functions without learning something that transfers. Statistically indistinguishable from chance and from TF-IDF (n=76).
+**Caveats:** one seed only; real fixes are heterogeneous (e.g. sanitiser-library bugs); no tuning, deliberately, given the small val set.
+**Watch-out noted:** max-pooling over windows may reintroduce the length bias (longer functions have more windows, so more chances of one high score). To check on the realistic setting.
+
+## 2026-11-28: CodeBERT fine-tuning, realistic setting + length-bias check (Colab)
+**Setup:** same as the paired run (seed 42, 3 epochs); the loss weight on positive windows is ~44x because only 2.2% of training windows are positive. Occasional loss spikes are expected with that weight.
+**Result (seed 42), val PR-AUC by epoch:** 0.231, 0.269, **0.311** (best = epoch 3). Random baseline 0.104; length-only baseline 0.247; TF-IDF 0.271. Above both, but n=433 with 45 vulnerable, so the gap is within noise until we have CIs and more seeds.
+**Length-bias check (max-pooling):**
+| Check | Value |
+|---|---:|
+| PR-AUC, all val functions | 0.311 |
+| PR-AUC of #windows alone | 0.217 |
+| Spearman(score, #windows) | 0.326 |
+| Short (1 window): n=310, 20 vuln | PR-AUC 0.227 vs baseline 0.065 |
+| Long (2+ windows): n=123, 25 vuln | PR-AUC 0.446 vs baseline 0.203 |
+**Reading:** scores do lean towards longer functions (Spearman 0.33), but the model still ranks well above chance *inside* each length group (about 3.5x the baseline for short functions, 2.2x for long ones), so its signal is not only length. Caveat: only 20 and 25 vulnerable functions per group, so these numbers are noisy.
+**Next:** truncation baseline (first 512 tokens), then final multi-seed runs with test and probe evaluation.
+
+## 2026-11-28: Truncation baseline, realistic setting (Colab)
+**What:** each function cut to its first 510 tokens and given the function label (one input per function, so no diff-guided windows and no max-pooling). Built in Colab from data/processed into windows/trunc_realistic_{split}.jsonl: train 5,549 functions (434 vulnerable), val 433 (45), test 293 (44). Same training setup and seed (42).
+**Result, val PR-AUC by epoch:** 0.230, **0.284**, 0.267 (train loss 0.656 / 0.598 / 0.507). Best 0.284 at epoch 2.
+| Model (realistic val) | PR-AUC |
+|---|---:|
+| Random | 0.104 |
+| #windows alone | 0.217 |
+| Length only | 0.247 |
+| TF-IDF + SVM | 0.271 |
+| CodeBERT, truncation | 0.284 |
+| CodeBERT, sliding windows | 0.311 |
+**Reading:** windows are slightly ahead of truncation, but by 0.03 on 45 vulnerable functions, so this is within noise. Not a win yet. The comparison is uneven in two directions: truncation trains on all 434 vulnerable functions (windows skipped 156 long ones with no twin), and its inputs leak length (a full 510-token input means "long function").
+**Next:** final runs with several seeds for windows vs truncation, then test, CIs and probes.
