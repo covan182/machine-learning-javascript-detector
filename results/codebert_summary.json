@@ -1,0 +1,320 @@
+{
+  "paired": {
+    "per_seed": {
+      "1": 0.555,
+      "2": 0.53,
+      "42": 0.532
+    },
+    "mean": 0.539,
+    "std": 0.014,
+    "seed_avg_pr_auc": 0.543,
+    "seed_avg_ci": [
+      0.377,
+      0.735
+    ],
+    "random_baseline": 0.5,
+    "n": 56,
+    "n_vuln": 28,
+    "seeds": [
+      1,
+      2,
+      42
+    ],
+    "probes": {
+      "A_wrong_variable": {
+        "per_seed": [
+          0.5,
+          0.65,
+          0.75
+        ],
+        "mean": 0.63
+      },
+      "B_result_discarded": {
+        "per_seed": [
+          1.0,
+          0.55,
+          0.85
+        ],
+        "mean": 0.8
+      },
+      "C_fake_sanitiser": {
+        "per_seed": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean": 0.0
+      },
+      "D_unknown_cleaner": {
+        "per_seed": [
+          0.9,
+          0.65,
+          1.0
+        ],
+        "mean": 0.85
+      },
+      "E_wrong_order": {
+        "per_seed": [
+          0.68,
+          0.82,
+          0.93
+        ],
+        "mean": 0.81
+      },
+      "F_safe_sink": {
+        "per_seed": [
+          1.0,
+          0.05,
+          1.0
+        ],
+        "mean": 0.68
+      },
+      "G_harmless_data": {
+        "per_seed": [
+          0.0,
+          0.15,
+          0.1
+        ],
+        "mean": 0.08
+      },
+      "H_far_apart": {
+        "per_seed": [
+          0.1,
+          0.15,
+          0.0
+        ],
+        "mean": 0.08
+      },
+      "I_open_redirect": {
+        "per_seed": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean": 0.0
+      }
+    },
+    "pair_accuracy": {
+      "accuracy": 0.589,
+      "ci": [
+        0.411,
+        0.768
+      ],
+      "n_pairs": 28,
+      "chance": 0.5
+    },
+    "seed_avg_ci_pairlevel": [
+      0.506,
+      0.626
+    ]
+  },
+  "realistic": {
+    "per_seed": {
+      "1": 0.332,
+      "2": 0.347,
+      "42": 0.329
+    },
+    "mean": 0.336,
+    "std": 0.01,
+    "seed_avg_pr_auc": 0.337,
+    "seed_avg_ci": [
+      0.234,
+      0.477
+    ],
+    "random_baseline": 0.15,
+    "n": 293,
+    "n_vuln": 44,
+    "seeds": [
+      1,
+      2,
+      42
+    ],
+    "probes": {
+      "A_wrong_variable": {
+        "per_seed": [
+          0.0,
+          0.15,
+          0.1
+        ],
+        "mean": 0.08
+      },
+      "B_result_discarded": {
+        "per_seed": [
+          0.0,
+          0.15,
+          0.6
+        ],
+        "mean": 0.25
+      },
+      "C_fake_sanitiser": {
+        "per_seed": [
+          0.05,
+          0.1,
+          0.05
+        ],
+        "mean": 0.07
+      },
+      "D_unknown_cleaner": {
+        "per_seed": [
+          1.0,
+          0.9,
+          1.0
+        ],
+        "mean": 0.97
+      },
+      "E_wrong_order": {
+        "per_seed": [
+          0.5,
+          0.8,
+          0.8
+        ],
+        "mean": 0.7
+      },
+      "F_safe_sink": {
+        "per_seed": [
+          0.5,
+          0.2,
+          0.05
+        ],
+        "mean": 0.25
+      },
+      "G_harmless_data": {
+        "per_seed": [
+          0.5,
+          0.6,
+          0.3
+        ],
+        "mean": 0.47
+      },
+      "H_far_apart": {
+        "per_seed": [
+          0.05,
+          0.0,
+          0.0
+        ],
+        "mean": 0.02
+      },
+      "I_open_redirect": {
+        "per_seed": [
+          0.25,
+          0.95,
+          0.2
+        ],
+        "mean": 0.47
+      }
+    }
+  },
+  "trunc_realistic": {
+    "per_seed": {
+      "1": 0.341,
+      "2": 0.348,
+      "42": 0.367
+    },
+    "mean": 0.352,
+    "std": 0.013,
+    "seed_avg_pr_auc": 0.388,
+    "seed_avg_ci": [
+      0.277,
+      0.53
+    ],
+    "random_baseline": 0.15,
+    "n": 293,
+    "n_vuln": 44,
+    "seeds": [
+      1,
+      2,
+      42
+    ],
+    "probes": {
+      "A_wrong_variable": {
+        "per_seed": [
+          0.45,
+          0.8,
+          0.1
+        ],
+        "mean": 0.45
+      },
+      "B_result_discarded": {
+        "per_seed": [
+          0.23,
+          0.05,
+          0.1
+        ],
+        "mean": 0.12
+      },
+      "C_fake_sanitiser": {
+        "per_seed": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean": 0.0
+      },
+      "D_unknown_cleaner": {
+        "per_seed": [
+          0.05,
+          0.75,
+          1.0
+        ],
+        "mean": 0.6
+      },
+      "E_wrong_order": {
+        "per_seed": [
+          1.0,
+          0.8,
+          0.95
+        ],
+        "mean": 0.92
+      },
+      "F_safe_sink": {
+        "per_seed": [
+          0.62,
+          1.0,
+          1.0
+        ],
+        "mean": 0.88
+      },
+      "G_harmless_data": {
+        "per_seed": [
+          0.05,
+          0.8,
+          0.85
+        ],
+        "mean": 0.57
+      },
+      "H_far_apart": {
+        "per_seed": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean": 0.0
+      },
+      "I_open_redirect": {
+        "per_seed": [
+          0.0,
+          0.0,
+          0.12
+        ],
+        "mean": 0.04
+      }
+    }
+  },
+  "windows_minus_trunc": {
+    "diff": -0.051,
+    "ci": [
+      -0.167,
+      0.077
+    ]
+  },
+  "reference_test": {
+    "paired": {
+      "random": 0.5,
+      "tfidf": 0.657
+    },
+    "realistic": {
+      "length_only": 0.366,
+      "tfidf": 0.376
+    }
+  }
+}

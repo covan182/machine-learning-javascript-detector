@@ -256,3 +256,47 @@ Best val PR-AUC 0.558 (baseline 0.5; TF-IDF 0.539). Train loss falls while val s
 | CodeBERT, sliding windows | 0.311 |
 **Reading:** windows are slightly ahead of truncation, but by 0.03 on 45 vulnerable functions, so this is within noise. Not a win yet. The comparison is uneven in two directions: truncation trains on all 434 vulnerable functions (windows skipped 156 long ones with no twin), and its inputs leak length (a full 510-token input means "long function").
 **Next:** final runs with several seeds for windows vs truncation, then test, CIs and probes.
+
+## 2026-11-28: Final runs, protocol + paired results (Colab)
+**Protocol:** `final_run(setting, seed)` trains with seeds 42, 1, 2; picks the epoch on val; then scores val, test and the 360 probe functions once and saves the raw scores to Drive (results/{setting}_seed{seed}.json; skips runs that already exist). Test numbers are never used to change anything. Analysis is done locally from the saved scores by src/analyse_codebert.py (bootstrap CIs, pair-level accuracy, windows vs truncation difference, probe accuracy per category).
+**Paired, sliding windows:**
+| Seed | Val PR-AUC | Test PR-AUC |
+|---|---:|---:|
+| 42 | 0.551 | 0.532 |
+| 1 | 0.575 | 0.555 |
+| 2 | 0.545 | 0.530 |
+| Mean | 0.557 | 0.539 |
+**Reading:** at chance (0.5) on all three seeds, with stable seeds. CodeBERT cannot rank a vulnerable function above its own fix, the same as TF-IDF. CIs, pair-level accuracy and probes come from the analysis script.
+**Running:** realistic and trunc_realistic, seeds 42/1/2.
+
+## 2026-11-28: Final CodeBERT results (src/analyse_codebert.py -> results/codebert_summary.json)
+3 seeds (42, 1, 2) per configuration; epoch picked on val; test and probes scored once. Bootstrap 95% CIs (1,000 resamples) on seed-averaged scores.
+**Test:**
+| Setting | Model | PR-AUC (mean of seeds) | Seed-avg PR-AUC [95% CI] | Reference |
+|---|---|---:|---|---|
+| paired (n=56) | CodeBERT windows | 0.539 ± 0.014 | 0.543 [0.377, 0.735]; pair-level CI [0.506, 0.626] | random 0.5, TF-IDF 0.657 [0.48, 0.81] |
+| realistic (n=293, 44 vuln) | CodeBERT windows | 0.336 ± 0.010 | 0.337 [0.234, 0.477] | random 0.15, length 0.366, TF-IDF 0.376 |
+| realistic | CodeBERT truncation | 0.352 ± 0.013 | 0.388 [0.277, 0.530] | |
+Paired: vulnerable scored above its own fix in 0.589 of 28 pairs [0.411, 0.768]. Windows minus truncation (realistic): -0.051 [-0.167, 0.077].
+**Probes (pairwise accuracy, mean of 3 seeds; ties count 0.5 in this script):**
+| Model | A | B | C | D | E | F | G | H | I |
+|---|---|---|---|---|---|---|---|---|---|
+| TF-IDF (realistic) | 0.75 | 0.35 | 1.00 | 0.50 | 0.55 | 1.00 | 0.40 | 0.30 | 1.00 |
+| CodeBERT paired | 0.63 | 0.80 | 0.00 | 0.85 | 0.81 | 0.68 | 0.08 | 0.08 | 0.00 |
+| CodeBERT realistic windows | 0.08 | 0.25 | 0.07 | 0.97 | 0.70 | 0.25 | 0.47 | 0.02 | 0.47 |
+| CodeBERT realistic trunc | 0.45 | 0.12 | 0.00 | 0.60 | 0.92 | 0.88 | 0.57 | 0.00 | 0.04 |
+Per-seed values in the summary JSON. Several categories flip between seeds (e.g. paired F 1.0/0.05/1.0, trunc D 0.05/0.75/1.0): the 20 pairs of a category are near-copies of one template, so they behave almost like one observation. **Rule adopted:** trust a category result only if all 3 seeds agree in direction.
+**Robust findings (all seeds and all three CodeBERT models agree):**
+- C (fake vs real sanitiser) and H (constant overwrite far from the sink) are *reversed* (0.00-0.08): CodeBERT rates the safe version as more vulnerable. TF-IDF got C right (1.00) for vocabulary reasons; CodeBERT goes the opposite way.
+- E (same tokens, wrong order) passes (0.70-0.92) where TF-IDF is at chance (0.55): CodeBERT is sensitive to order, at least locally.
+- I (open-redirect transfer) does not transfer (0.00-0.47).
+**Check of a hypothesis (realistic train, share of functions containing...):**
+| Pattern | Vulnerable (434) | Non-vulnerable (5,115) |
+|---|---:|---:|
+| `.replace(` | 34.8% | 9.1% |
+| escape-like regex class with 2+ of `&<>` | 9.4% | 2.0% |
+| HTML entities (`&amp;`, `&lt;`, `&#`...) | 11.8% | 2.3% |
+| `innerHTML` | 18.4% | 3.5% |
+| `textContent` | 6.9% | 1.4% |
+In the realistic data, HTML-handling code of any kind, including escaping code and safe sinks, is 4-5x more common in vulnerable functions (partly a length effect: longer functions contain more of everything). In the paired data the rates are equal. So the realistic task largely becomes "does this function handle HTML?", which explains C (real escaper flagged), F realistic (textContent flagged) and I (extra check code flagged).
+**Conclusion so far:** neither model separates vulnerable code from its fix; neither beats the length baseline on realistic test; sliding windows don't beat truncation. CodeBERT shows local order sensitivity (E) that TF-IDF lacks, but it fails flow over distance (H) and reads sanitising code as a vulnerability signal (C), consistent with learning "HTML-handling code" rather than taint flow.
